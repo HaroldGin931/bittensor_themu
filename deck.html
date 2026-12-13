@@ -259,16 +259,41 @@
     }
     .dot.active { background: var(--cyan); width: 20px; border-radius: 999px; }
 
+    /* Static scroll overview mode */
+    body.scroll-mode {
+      overflow-y: auto;
+      height: auto;
+    }
+    body.scroll-mode .stage {
+      height: auto;
+      flex-direction: column;
+      gap: 28px;
+      padding: 28px 24px 86px;
+    }
+    body.scroll-mode .slide {
+      display: flex !important;
+      height: auto;
+      min-height: 620px;
+      flex-shrink: 0;
+    }
+
+    @page {
+      size: 1280px 720px;
+      margin: 0;
+    }
     @media print {
-      html, body { overflow: visible; background: #070b14; }
-      .controls { display: none; }
+      html, body { overflow: visible; background: #070b14; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .controls { display: none !important; }
       .stage { display: block; padding: 0; height: auto; }
       .slide {
         display: flex !important;
-        width: 100%;
-        height: 100vh;
+        width: 1280px;
+        height: 720px;
         border-radius: 0;
+        border: none;
+        box-shadow: none;
         page-break-after: always;
+        break-after: page;
       }
     }
   </style>
@@ -653,17 +678,27 @@
     <button id="prevBtn">← 上一页</button>
     <div class="dots" id="dots"></div>
     <button id="nextBtn">下一页 →</button>
-    <a href="demo_dashboard.html" target="_blank" style="border-color:rgba(52,211,153,0.45); color:#34d399;">打开 PoC 看板 ↗</a>
+    <button id="modeBtn" title="切换翻页模式 / 静态全览模式">全览模式</button>
+    <button id="pdfBtn" title="导出 16:9 横屏 PDF">导出 PDF</button>
+    <a href="demo_dashboard.html" target="_blank" style="border-color:rgba(52,211,153,0.45); color:#34d399;">PoC 看板 ↗</a>
   </div>
 
   <script>
     const slides = Array.from(document.querySelectorAll('.slide'));
     const dotsWrap = document.getElementById('dots');
+    const modeBtn = document.getElementById('modeBtn');
+    const pdfBtn = document.getElementById('pdfBtn');
     let idx = 0;
     slides.forEach((_, i) => {
       const d = document.createElement('div');
       d.className = 'dot' + (i === 0 ? ' active' : '');
-      d.addEventListener('click', () => go(i));
+      d.addEventListener('click', () => {
+        if (document.body.classList.contains('scroll-mode')) {
+          slides[i].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          go(i);
+        }
+      });
       dotsWrap.appendChild(d);
     });
     function go(n) {
@@ -671,9 +706,16 @@
       slides.forEach((s, i) => s.classList.toggle('active', i === idx));
       Array.from(dotsWrap.children).forEach((d, i) => d.classList.toggle('active', i === idx));
     }
+    modeBtn.addEventListener('click', () => {
+      const isScroll = document.body.classList.toggle('scroll-mode');
+      modeBtn.textContent = isScroll ? '翻页模式' : '全览模式';
+      if (!isScroll) go(idx);
+    });
+    pdfBtn.addEventListener('click', () => window.print());
     document.getElementById('prevBtn').addEventListener('click', () => go(idx - 1));
     document.getElementById('nextBtn').addEventListener('click', () => go(idx + 1));
     window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('scroll-mode')) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(idx + 1); }
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(idx - 1); }
       if (e.key === 'Home') go(0);
