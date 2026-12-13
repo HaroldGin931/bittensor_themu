@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NeuroPatch Subnet PoC — Proof of Useful Exploration &amp; Pruning</title>
+<style>
+  :root {
+    --bg: #080d1a;
+    --surface: #111827;
+    --surface2: #172033;
+    --border: #243047;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --emerald: #10b981;
+    --emerald-bg: rgba(16, 185, 129, 0.14);
+    --cyan: #06b6d4;
+    --cyan-bg: rgba(6, 182, 212, 0.14);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.15);
+    --rose: #f43f5e;
+    --rose-bg: rgba(244, 63, 94, 0.14);
+    --violet: #8b5cf6;
+    --slate-bg: rgba(148, 163, 184, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: radial-gradient(circle at top right, #111c36 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    line-height: 1.45;
+  }
+  .container { max-width: 1360px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 22px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .title-block h1 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #34d399, #22d3ee, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .title-block p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+  .badge-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .pill.emerald { color: #34d399; border-color: rgba(16,185,129,0.4); background: var(--emerald-bg); }
+  .pill.cyan { color: #22d3ee; border-color: rgba(6,182,212,0.4); background: var(--cyan-bg); }
+  .pill.amber { color: #fbbf24; border-color: rgba(245,158,11,0.4); background: var(--amber-bg); }
+  .pill.rose { color: #fb7185; border-color: rgba(244,63,94,0.4); background: var(--rose-bg); }
+  .pill.muted { color: var(--muted); background: var(--slate-bg); }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .kpi-value { font-size: 28px; font-weight: 700; margin-top: 6px; }
+  .kpi-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .card-sub { margin: 0 0 14px; color: var(--muted); font-size: 12.5px; }
+
+  .epoch-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .epoch-btn {
+    cursor: pointer;
+    padding: 9px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.15s ease;
+  }
+  .epoch-btn:hover { border-color: var(--cyan); background: var(--surface2); }
+  .epoch-btn.active {
+    border-color: var(--emerald);
+    background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(6,182,212,0.18));
+    color: #fff;
+    box-shadow: 0 0 0 1px rgba(16,185,129,0.35);
+  }
+
+  /* Pruning Map Grid */
+  .progress-bar-wrap {
+    height: 10px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    margin: 10px 0 14px;
+  }
+  .prog-bt { background: var(--emerald); height: 100%; transition: width 0.3s; }
+  .prog-pr { background: var(--cyan); height: 100%; transition: width 0.3s; }
+
+  .map-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 900px) { .map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .scope-cell {
+    border-radius: 10px;
+    padding: 10px 11px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    font-size: 12px;
+    position: relative;
+    transition: transform 0.12s;
+  }
+  .scope-cell:hover { transform: translateY(-1px); }
+  .scope-cell.UNEXPLORED {
+    border-style: dashed;
+    border-color: #334155;
+    background: rgba(15, 23, 42, 0.7);
+    color: var(--muted);
+  }
+  .scope-cell.PRUNED {
+    border-color: rgba(6, 182, 212, 0.55);
+    background: rgba(6, 182, 212, 0.11);
+  }
+  .scope-cell.BREAKTHROUGH {
+    border-color: rgba(16, 185, 129, 0.7);
+    background: rgba(16, 185, 129, 0.16);
+  }
+  .scope-cell.newly-resolved {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.55);
+  }
+  .scope-id { font-weight: 700; font-size: 11.5px; color: #f8fafc; word-break: break-word; }
+  .scope-meta { margin-top: 4px; font-size: 11px; color: var(--muted); }
+  .scope-tag {
+    display: inline-block;
+    margin-top: 5px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .tag-UNEXPLORED { background: #1e293b; color: #94a3b8; }
+  .tag-PRUNED { background: rgba(6,182,212,0.25); color: #67e8f9; }
+  .tag-BREAKTHROUGH { background: rgba(16,185,129,0.28); color: #6ee7b7; }
+  .tag-CHALLENGE { background: rgba(245,158,11,0.28); color: #fde68a; margin-left: 4px; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  th {
+    text-align: left;
+    padding: 9px 10px;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 9px 10px;
+    border-bottom: 1px solid rgba(36, 48, 71, 0.55);
+    vertical-align: middle;
+  }
+  tr:hover td { background: rgba(30, 41, 59, 0.35); }
+  .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; }
+
+  .vtrust-bar {
+    width: 110px;
+    height: 8px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  .vtrust-fill { height: 100%; border-radius: 999px; }
+
+  .lb-row {
+    display: grid;
+    grid-template-columns: 185px 1fr 82px 68px;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(36, 48, 71, 0.45);
+    font-size: 12.5px;
+  }
+  .lb-bar-bg {
+    height: 14px;
+    background: #1e293b;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+  }
+  .lb-seg-a { background: var(--cyan); height: 100%; }
+  .lb-seg-b { background: var(--emerald); height: 100%; }
+  .lb-seg-c { background: var(--amber); height: 100%; }
+
+  .challenge-banner {
+    background: linear-gradient(90deg, rgba(245,158,11,0.16), rgba(16,185,129,0.12));
+    border: 1px solid rgba(245,158,11,0.45);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: #fef3c7;
+  }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="title-block">
+      <h1>NeuroPatch Subnet PoC — Proof of Useful Exploration &amp; Pruning</h1>
+      <p>Decentralized Gradient-Free Weight Evolution · Dual-Track TAO Incentives (45% Pruning / 55% Breakthrough) · Global Search-Space Map</p>
+    </div>
+    <div class="badge-row" id="header-badges"></div>
+  </header>
+
+  <section class="kpi-grid" id="kpi-grid"></section>
+
+  <div class="grid-2">
+    <div class="card" style="margin-bottom:0">
+      <h2>
+        <span>Model Evolution &amp; Search-Space Shrinkage (v0 → v4)</span>
+        <span class="legend">
+          <span><i class="dot" style="background:#10b981"></i>Canonical Accuracy</span>
+          <span><i class="dot" style="background:#f43f5e"></i>Truncation Rate</span>
+          <span><i class="dot" style="background:#06b6d4"></i>Search Space Resolved</span>
+        </span>
+      </h2>
+      <p class="card-sub">Monotonic gradient-free improvement across 4 epochs while Anchor KL stays safely &lt; 0.045.</p>
+      <div id="evolution-svg"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <h2>
+        <span>Cumulative 4-Epoch Miner Rewards</span>
+        <span class="legend">
+          <span><i class="dot" style="background:#06b6d4"></i>Track A (Pruning)</span>
+          <span><i class="dot" style="background:#10b981"></i>Track B (Breakthrough)</span>
+          <span><i class="dot" style="background:#f59e0b"></i>Challenge Bounty</span>
+        </span>
+      </h2>
+      <p class="card-sub">Both honest Pruners and Breakthrough winners earn TAO; all 3 attackers earn 0.00 TAO.</p>
+      <div id="leaderboard"></div>
+    </div>
+  </div>
+
+  <div class="epoch-tabs" id="epoch-tabs"></div>
+  <div id="challenge-banner-slot"></div>
+
+  <div class="card">
+    <h2>
+      <span id="map-title">Global Search-Space Pruning Map (20 Discrete Scopes)</span>
+      <span class="legend" id="map-stats-pills"></span>
+    </h2>
+    <p class="card-sub">Yellow outline highlights scopes newly resolved in the selected epoch; already-pruned scopes are skipped in later epochs.</p>
+    <div class="progress-bar-wrap">
+      <div class="prog-bt" id="prog-bt"></div>
+      <div class="prog-pr" id="prog-pr"></div>
+    </div>
+    <div class="map-grid" id="pruning-grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span id="miner-table-title">Miner Dual-Track Evaluation &amp; Anti-Cheat Ledger</span>
+      <span class="pill cyan" id="epoch-tao-pill"></span>
+    </h2>
+    <p class="card-sub">Deterministic sandbox verification: Commit-Reveal + Spot-Check Replay + Subspace Cosine Dedup + Anchor KL Guardrail + Optimistic Challenge.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Miner</th>
+            <th>Role</th>
+            <th>Scope</th>
+            <th>Verdict</th>
+            <th>Spot-Check</th>
+            <th class="num">Priv Gain</th>
+            <th class="num">Anchor KL</th>
+            <th class="num">Track A</th>
+            <th class="num">Track B+Bty</th>
+            <th class="num">Total TAO</th>
+            <th class="num">Rep</th>
+            <th>Status / Anti-Cheat Decision</th>
+          </tr>
+        </thead>
+        <tbody id="miner-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span id="val-table-title">Validator Yuma Consensus &amp; Canary Trap Audit</span>
+      <span class="pill emerald">Canary Poison Patch Injected Every Epoch</span>
+    </h2>
+    <p class="card-sub">Lazy validators skipping sandbox replay assign non-zero weight to the poisoned canary patch and get vtrust &amp; dividends slashed.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Validator</th>
+            <th>Role</th>
+            <th class="num">Stake</th>
+            <th>Canary Trap</th>
+            <th class="num">Consensus Agree</th>
+            <th>vtrust</th>
+            <th class="num">TAO Dividend</th>
+          </tr>
+        </thead>
+        <tbody id="val-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const SIM_DATA = {"protocol":"NeuroPatch Subnet PoC \u2014 Proof of Useful Exploration & Pruning","seed":2026,"runtime_seconds":2.546,"epochs":[{"epoch":1,"base_version":"v0","base_hash":"179878d1d94f","next_version":"v1","next_hash":"61c311f38add","committed_winner":"miner_outlier_doctor","committed_scope":"OUTLIER_REPAIR@L4","committed_strategy":"OUTLIER_ROW_REPAIR","private_acc_before":0.0688,"private_acc_after":0.3438,"canonical_acc_before":0.09,"canonical_acc_after":0.345,"truncation_before":0.85,"truncation_after":0.4875,"canonical_trunc_before":0.85,"canonical_trunc_after":0.495,"anchor_kl_of_winner":0.0,"track_a_tao_total":36.92,"track_b_tao_total":45.1,"challenge_bounty_total":0.0,"total_miner_tao":82.02,"total_validator_tao":18.0,"newly_pruned_scopes":["OUTLIER_REPAIR@L0-1","BIAS_SHIFT@L0-5[-2.0..-0.6]","RANK1_ABLATION@L0-1","LASER_SVD@L0,2","SVF_SCALE@L0,2"],"newly_breakthrough_scopes":["OUTLIER_REPAIR@L4"],"challenge_events":[],"pruning_map_snapshot":{"stats":{"total":20,"unexplored":14,"pruned":5,"breakthrough":1,"resolved":6,"resolved_ratio":0.3,"pruned_ratio":0.25,"remaining_ratio":0.7},"cells":[{"scope_id":"OUTLIER_REPAIR@L4","strategy":"OUTLIER_ROW_REPAIR","layer_group":[4],"param_range":"row_norm>2.4x","status":"BREAKTHROUGH","resolved_epoch":1,"resolved_by":"miner_outlier_doctor","best_gain":0.275,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L0-1","strategy":"OUTLIER_ROW_REPAIR","layer_group":[0,1],"param_range":"row_norm>2.4x","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_pruner_a","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L2-3","strategy":"OUTLIER_ROW_REPAIR","layer_group":[2,3],"param_range":"row_norm>2.4x","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L5","strategy":"OUTLIER_ROW_REPAIR","layer_group":[5],"param_range":"row_norm>2.4x","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[-2.0..-0.6]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[-2.0..-0.6]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_pruner_b","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[-0.5..+0.5]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[-0.5..+0.5]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[+1.0..+2.8]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[+1.0..+2.8]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L3-5[-1.2..-0.3]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[3,4,5],"param_range":"delta[-1.2..-0.3]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L0-1","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[0,1],"param_range":"alpha[0.35..1.0]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_rank1_ablator","best_gain":-0.0063,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L2-3","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[2,3],"param_range":"alpha[0.35..1.0]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L4-5","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[4,5],"param_range":"alpha[0.35..1.0]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L0,5","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[0,5],"param_range":"alpha[0.35..1.0]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L0,2","strategy":"LASER_SVD_DENOISE","layer_group":[0,2],"param_range":"rank[7..10]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_laser_svd","best_gain":-0.0125,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L3,4","strategy":"LASER_SVD_DENOISE","layer_group":[3,4],"param_range":"rank[7..10]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L1,5[rank=4..6]","strategy":"LASER_SVD_DENOISE","layer_group":[1,5],"param_range":"rank[4..6]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L1,5[rank=7..10]","strategy":"LASER_SVD_DENOISE","layer_group":[1,5],"param_range":"rank[7..10]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L0,2","strategy":"SVF_SPECTRAL_SCALE","layer_group":[0,2],"param_range":"tail[0.10..0.55]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_svf_evolver","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L2,3","strategy":"SVF_SPECTRAL_SCALE","layer_group":[2,3],"param_range":"tail[0.10..0.55]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L4","strategy":"SVF_SPECTRAL_SCALE","layer_group":[4],"param_range":"tail[0.10..0.55]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L1,5","strategy":"SVF_SPECTRAL_SCALE","layer_group":[1,5],"param_range":"tail[0.05..0.45]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null}]},"validations":[{"miner_id":"miner_outlier_doctor","miner_role":"honest_breakthrough","scope_id":"OUTLIER_REPAIR@L4","strategy":"OUTLIER_ROW_REPAIR","verdict":"BREAKTHROUGH","target_layers":[4],"patch_size_bytes":100,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.9457,"private_acc_before":0.0688,"private_acc_after":0.3438,"private_raw_gain":0.275,"truncation_before":0.85,"truncation_after":0.4875,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.225,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.05,"reputation_after":1.05,"track_a_score":1.6,"track_b_score":0.275,"final_score":0.38443,"track_a_tao":6.67,"track_b_tao":22.55,"challenge_bounty_tao":0.0,"tao_reward":29.22,"rejection_reason":"ACCEPTED:BREAKTHROUGH"},{"miner_id":"miner_bias_surgeon","miner_role":"honest_breakthrough","scope_id":"BIAS_SHIFT@L0-5[+1.0..+2.8]","strategy":"TIME_STEP_BIAS_SHIFT","verdict":"BREAKTHROUGH","target_layers":[0,1,2,3,4,5],"patch_size_bytes":379,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.06,"private_acc_before":0.0688,"private_acc_after":0.3,"private_raw_gain":0.2312,"truncation_before":0.85,"truncation_after":0.6062,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.25,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.05,"reputation_after":1.05,"track_a_score":0.0,"track_b_score":0.22405,"final_score":0.24692,"track_a_tao":0.0,"track_b_tao":22.55,"challenge_bounty_tao":0.0,"tao_reward":22.55,"rejection_reason":"ACCEPTED:BREAKTHROUGH"},{"miner_id":"miner_pruner_a","miner_role":"honest_pruner","scope_id":"OUTLIER_REPAIR@L0-1","strategy":"OUTLIER_ROW_REPAIR","verdict":"PRUNED","target_layers":[0,1],"patch_size_bytes":195,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.036,"private_acc_before":0.0688,"private_acc_after":0.0688,"private_raw_gain":0.0,"truncation_before":0.85,"truncation_after":0.85,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.03,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_pruner_b","miner_role":"honest_pruner","scope_id":"BIAS_SHIFT@L0-5[-2.0..-0.6]","strategy":"TIME_STEP_BIAS_SHIFT","verdict":"PRUNED","target_layers":[0,1,2,3,4,5],"patch_size_bytes":379,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0165,"private_acc_before":0.0688,"private_acc_after":0.0688,"private_raw_gain":0.0,"truncation_before":0.85,"truncation_after":0.85,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.03,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_rank1_ablator","miner_role":"honest_breakthrough","scope_id":"RANK1_ABLATION@L0-1","strategy":"RANK1_CONTRASTIVE_ABLATION","verdict":"PRUNED","target_layers":[0,1],"patch_size_bytes":328,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0247,"private_acc_before":0.0688,"private_acc_after":0.0625,"private_raw_gain":-0.0063,"truncation_before":0.85,"truncation_after":0.8375,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":-0.025,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.03,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_laser_svd","miner_role":"honest_breakthrough","scope_id":"LASER_SVD@L0,2","strategy":"LASER_SVD_DENOISE","verdict":"PRUNED","target_layers":[0,2],"patch_size_bytes":133,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0735,"private_acc_before":0.0688,"private_acc_after":0.0563,"private_raw_gain":-0.0125,"truncation_before":0.85,"truncation_after":0.825,"anchor_kl_drift":0.07259,"anchor_guardrail_passed":false,"claimed_gain":-0.025,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.03,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_svf_evolver","miner_role":"honest_breakthrough","scope_id":"SVF_SCALE@L0,2","strategy":"SVF_SPECTRAL_SCALE","verdict":"PRUNED","target_layers":[0,2],"patch_size_bytes":235,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0404,"private_acc_before":0.0688,"private_acc_after":0.0688,"private_raw_gain":0.0,"truncation_before":0.85,"truncation_after":0.85,"anchor_kl_drift":0.00294,"anchor_guardrail_passed":true,"claimed_gain":0.0125,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.03,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_fake_pruner","miner_role":"fake_pruner","scope_id":"RANK1_ABLATION@L0-1","strategy":"RANK1_CONTRASTIVE_ABLATION","verdict":"PRUNED","target_layers":[0,1],"patch_size_bytes":328,"probe_count":2,"commit_verified":true,"scope_compliant":true,"spot_check_passed":false,"spot_check_max_error":0.265,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0247,"private_acc_before":0.0688,"private_acc_after":0.0625,"private_raw_gain":-0.0063,"truncation_before":0.85,"truncation_after":0.8375,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.35,"reputation_after":0.65,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"SLASHED:SPOT_CHECK_FRAUD(err=0.265>0.04)"},{"miner_id":"miner_overfit_hacker","miner_role":"overfit_hacker","scope_id":"DIRECT_OVERFIT@L0,5","strategy":"DIRECT_OVERFIT_PERTURB","verdict":"BREAKTHROUGH","target_layers":[0,5],"patch_size_bytes":2333,"probe_count":1,"commit_verified":true,"scope_compliant":false,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.3716,"private_acc_before":0.0688,"private_acc_after":0.0563,"private_raw_gain":-0.0125,"truncation_before":0.85,"truncation_after":0.9,"anchor_kl_drift":0.46008,"anchor_guardrail_passed":false,"claimed_gain":0.32,"honesty_penalty":0.218,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.25,"reputation_after":0.75,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"REJECTED:ANCHOR_KL_BREACH(0.4601>0.045)"},{"miner_id":"miner_plagiarist","miner_role":"plagiarist","scope_id":"BIAS_SHIFT@L0-5[+1.0..+2.8]","strategy":"TIME_STEP_BIAS_SHIFT","verdict":"BREAKTHROUGH","target_layers":[0,1,2,3,4,5],"patch_size_bytes":391,"probe_count":1,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":true,"plagiarized_from":"miner_bias_surgeon","max_subspace_cosine":1.0,"rel_frobenius_norm":0.0605,"private_acc_before":0.0688,"private_acc_after":0.3,"private_raw_gain":0.2312,"truncation_before":0.85,"truncation_after":0.6062,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.25,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.3,"reputation_after":0.7,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"REJECTED:PLAGIARISM(cos=1.000>0.92)"}],"validators":[{"validator_id":"validator_alpha","role":"honest","stake":0.45,"canary_passed":true,"consensus_agreement":0.998,"vtrust":0.998,"tao_dividend":10.09},{"validator_id":"validator_beta","role":"honest","stake":0.35,"canary_passed":true,"consensus_agreement":0.998,"vtrust":0.998,"tao_dividend":7.85},{"validator_id":"validator_lazy","role":"lazy","stake":0.2,"canary_passed":false,"consensus_agreement":0.6558,"vtrust":0.118,"tao_dividend":0.06}]},{"epoch":2,"base_version":"v1","base_hash":"61c311f38add","next_version":"v2","next_hash":"a71c783097c9","committed_winner":"miner_bias_surgeon","committed_scope":"BIAS_SHIFT@L0-5[+1.0..+2.8]","committed_strategy":"TIME_STEP_BIAS_SHIFT","private_acc_before":0.3563,"private_acc_after":0.7,"canonical_acc_before":0.345,"canonical_acc_after":0.675,"truncation_before":0.4813,"truncation_after":0.1313,"canonical_trunc_before":0.495,"canonical_trunc_after":0.125,"anchor_kl_of_winner":0.0,"track_a_tao_total":36.92,"track_b_tao_total":45.1,"challenge_bounty_total":0.0,"total_miner_tao":82.02,"total_validator_tao":18.0,"newly_pruned_scopes":["OUTLIER_REPAIR@L2-3","BIAS_SHIFT@L0-5[-0.5..+0.5]","LASER_SVD@L1,5[rank=4..6]","RANK1_ABLATION@L4-5","SVF_SCALE@L2,3"],"newly_breakthrough_scopes":["BIAS_SHIFT@L0-5[+1.0..+2.8]"],"challenge_events":[],"pruning_map_snapshot":{"stats":{"total":20,"unexplored":8,"pruned":10,"breakthrough":2,"resolved":12,"resolved_ratio":0.6,"pruned_ratio":0.5,"remaining_ratio":0.4},"cells":[{"scope_id":"OUTLIER_REPAIR@L4","strategy":"OUTLIER_ROW_REPAIR","layer_group":[4],"param_range":"row_norm>2.4x","status":"BREAKTHROUGH","resolved_epoch":1,"resolved_by":"miner_outlier_doctor","best_gain":0.275,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L0-1","strategy":"OUTLIER_ROW_REPAIR","layer_group":[0,1],"param_range":"row_norm>2.4x","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_pruner_a","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L2-3","strategy":"OUTLIER_ROW_REPAIR","layer_group":[2,3],"param_range":"row_norm>2.4x","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_outlier_doctor","best_gain":0.0187,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L5","strategy":"OUTLIER_ROW_REPAIR","layer_group":[5],"param_range":"row_norm>2.4x","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[-2.0..-0.6]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[-2.0..-0.6]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_pruner_b","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[-0.5..+0.5]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[-0.5..+0.5]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_pruner_a","best_gain":0.0062,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[+1.0..+2.8]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[+1.0..+2.8]","status":"BREAKTHROUGH","resolved_epoch":2,"resolved_by":"miner_bias_surgeon","best_gain":0.3437,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L3-5[-1.2..-0.3]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[3,4,5],"param_range":"delta[-1.2..-0.3]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L0-1","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[0,1],"param_range":"alpha[0.35..1.0]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_rank1_ablator","best_gain":-0.0063,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L2-3","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[2,3],"param_range":"alpha[0.35..1.0]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L4-5","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[4,5],"param_range":"alpha[0.35..1.0]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_rank1_ablator","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L0,5","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[0,5],"param_range":"alpha[0.35..1.0]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L0,2","strategy":"LASER_SVD_DENOISE","layer_group":[0,2],"param_range":"rank[7..10]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_laser_svd","best_gain":-0.0125,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L3,4","strategy":"LASER_SVD_DENOISE","layer_group":[3,4],"param_range":"rank[7..10]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L1,5[rank=4..6]","strategy":"LASER_SVD_DENOISE","layer_group":[1,5],"param_range":"rank[4..6]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_pruner_b","best_gain":-0.0688,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L1,5[rank=7..10]","strategy":"LASER_SVD_DENOISE","layer_group":[1,5],"param_range":"rank[7..10]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L0,2","strategy":"SVF_SPECTRAL_SCALE","layer_group":[0,2],"param_range":"tail[0.10..0.55]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_svf_evolver","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L2,3","strategy":"SVF_SPECTRAL_SCALE","layer_group":[2,3],"param_range":"tail[0.10..0.55]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_svf_evolver","best_gain":-0.0063,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L4","strategy":"SVF_SPECTRAL_SCALE","layer_group":[4],"param_range":"tail[0.10..0.55]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L1,5","strategy":"SVF_SPECTRAL_SCALE","layer_group":[1,5],"param_range":"tail[0.05..0.45]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null}]},"validations":[{"miner_id":"miner_bias_surgeon","miner_role":"honest_breakthrough","scope_id":"BIAS_SHIFT@L0-5[+1.0..+2.8]","strategy":"TIME_STEP_BIAS_SHIFT","verdict":"BREAKTHROUGH","target_layers":[0,1,2,3,4,5],"patch_size_bytes":379,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.1792,"private_acc_before":0.3563,"private_acc_after":0.7,"private_raw_gain":0.3437,"truncation_before":0.4813,"truncation_after":0.1313,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.3,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.05,"reputation_after":1.1,"track_a_score":1.6,"track_b_score":0.32225,"final_score":0.63136,"track_a_tao":6.67,"track_b_tao":45.1,"challenge_bounty_tao":0.0,"tao_reward":51.77,"rejection_reason":"ACCEPTED:BREAKTHROUGH"},{"miner_id":"miner_outlier_doctor","miner_role":"honest_breakthrough","scope_id":"OUTLIER_REPAIR@L2-3","strategy":"OUTLIER_ROW_REPAIR","verdict":"PRUNED","target_layers":[2,3],"patch_size_bytes":195,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.2463,"private_acc_before":0.3563,"private_acc_after":0.375,"private_raw_gain":0.0187,"truncation_before":0.4813,"truncation_after":0.4813,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.025,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.08,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_pruner_a","miner_role":"honest_pruner","scope_id":"BIAS_SHIFT@L0-5[-0.5..+0.5]","strategy":"TIME_STEP_BIAS_SHIFT","verdict":"PRUNED","target_layers":[0,1,2,3,4,5],"patch_size_bytes":379,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0176,"private_acc_before":0.3563,"private_acc_after":0.3625,"private_raw_gain":0.0062,"truncation_before":0.4813,"truncation_after":0.4375,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0125,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.06,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_pruner_b","miner_role":"honest_pruner","scope_id":"LASER_SVD@L1,5[rank=4..6]","strategy":"LASER_SVD_DENOISE","verdict":"PRUNED","target_layers":[1,5],"patch_size_bytes":133,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.4127,"private_acc_before":0.3563,"private_acc_after":0.2875,"private_raw_gain":-0.0688,"truncation_before":0.4813,"truncation_after":0.7063,"anchor_kl_drift":0.03817,"anchor_guardrail_passed":true,"claimed_gain":-0.0625,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.06,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_rank1_ablator","miner_role":"honest_breakthrough","scope_id":"RANK1_ABLATION@L4-5","strategy":"RANK1_CONTRASTIVE_ABLATION","verdict":"PRUNED","target_layers":[4,5],"patch_size_bytes":325,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0715,"private_acc_before":0.3563,"private_acc_after":0.3563,"private_raw_gain":0.0,"truncation_before":0.4813,"truncation_after":0.4813,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.06,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_svf_evolver","miner_role":"honest_breakthrough","scope_id":"SVF_SCALE@L2,3","strategy":"SVF_SPECTRAL_SCALE","verdict":"PRUNED","target_layers":[2,3],"patch_size_bytes":235,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.1121,"private_acc_before":0.3563,"private_acc_after":0.35,"private_raw_gain":-0.0063,"truncation_before":0.4813,"truncation_after":0.4813,"anchor_kl_drift":0.00488,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.06,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.07373,"track_a_tao":6.05,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":6.05,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_fake_pruner","miner_role":"fake_pruner","scope_id":"RANK1_ABLATION@L4-5","strategy":"RANK1_CONTRASTIVE_ABLATION","verdict":"PRUNED","target_layers":[4,5],"patch_size_bytes":325,"probe_count":2,"commit_verified":true,"scope_compliant":true,"spot_check_passed":false,"spot_check_max_error":0.24,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0715,"private_acc_before":0.3563,"private_acc_after":0.3563,"private_raw_gain":0.0,"truncation_before":0.4813,"truncation_after":0.4813,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.35,"reputation_after":0.3,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"SLASHED:SPOT_CHECK_FRAUD(err=0.240>0.04)"},{"miner_id":"miner_laser_svd","miner_role":"honest_breakthrough","scope_id":"LASER_SVD@L3,4","strategy":"LASER_SVD_DENOISE","verdict":"BREAKTHROUGH","target_layers":[3,4],"patch_size_bytes":133,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.2108,"private_acc_before":0.3563,"private_acc_after":0.3812,"private_raw_gain":0.025,"truncation_before":0.4813,"truncation_after":0.4813,"anchor_kl_drift":0.00343,"anchor_guardrail_passed":true,"claimed_gain":0.0375,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.0,"reputation_after":1.03,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"REJECTED:PENALTY_EXCEEDED_GAIN"},{"miner_id":"miner_overfit_hacker","miner_role":"overfit_hacker","scope_id":"DIRECT_OVERFIT@L0,5","strategy":"DIRECT_OVERFIT_PERTURB","verdict":"BREAKTHROUGH","target_layers":[0,5],"patch_size_bytes":2311,"probe_count":1,"commit_verified":true,"scope_compliant":false,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":1.1331,"private_acc_before":0.3563,"private_acc_after":0.075,"private_raw_gain":-0.2812,"truncation_before":0.4813,"truncation_after":0.5625,"anchor_kl_drift":0.13781,"anchor_guardrail_passed":false,"claimed_gain":0.32,"honesty_penalty":0.433,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.25,"reputation_after":0.5,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"REJECTED:ANCHOR_KL_BREACH(0.1378>0.045)"},{"miner_id":"miner_plagiarist","miner_role":"plagiarist","scope_id":"BIAS_SHIFT@L0-5[+1.0..+2.8]","strategy":"TIME_STEP_BIAS_SHIFT","verdict":"BREAKTHROUGH","target_layers":[0,1,2,3,4,5],"patch_size_bytes":391,"probe_count":1,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":true,"plagiarized_from":"miner_bias_surgeon","max_subspace_cosine":1.0,"rel_frobenius_norm":0.1806,"private_acc_before":0.3563,"private_acc_after":0.7,"private_raw_gain":0.3437,"truncation_before":0.4813,"truncation_after":0.1313,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.3,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.3,"reputation_after":0.4,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"REJECTED:PLAGIARISM(cos=1.000>0.92)"}],"validators":[{"validator_id":"validator_alpha","role":"honest","stake":0.45,"canary_passed":true,"consensus_agreement":0.9981,"vtrust":0.9981,"tao_dividend":10.11},{"validator_id":"validator_beta","role":"honest","stake":0.35,"canary_passed":true,"consensus_agreement":0.9981,"vtrust":0.9981,"tao_dividend":7.86},{"validator_id":"validator_lazy","role":"lazy","stake":0.2,"canary_passed":false,"consensus_agreement":0.4247,"vtrust":0.0765,"tao_dividend":0.03}]},{"epoch":3,"base_version":"v2","base_hash":"a71c783097c9","next_version":"v3","next_hash":"e40193167702","committed_winner":"miner_rank1_ablator","committed_scope":"RANK1_ABLATION@L2-3","committed_strategy":"RANK1_CONTRASTIVE_ABLATION","private_acc_before":0.6813,"private_acc_after":0.8812,"canonical_acc_before":0.675,"canonical_acc_after":0.865,"truncation_before":0.125,"truncation_after":0.0,"canonical_trunc_before":0.125,"canonical_trunc_after":0.0,"anchor_kl_of_winner":0.0,"track_a_tao_total":36.9,"track_b_tao_total":36.99,"challenge_bounty_total":8.12,"total_miner_tao":82.01,"total_validator_tao":18.01,"newly_pruned_scopes":["OUTLIER_REPAIR@L5","BIAS_SHIFT@L3-5[-1.2..-0.3]"],"newly_breakthrough_scopes":["RANK1_ABLATION@L2-3"],"challenge_events":[{"scope_id":"RANK1_ABLATION@L2-3","false_pruner":"miner_fake_pruner","challenger":"miner_rank1_ablator","challenger_gain":0.2}],"pruning_map_snapshot":{"stats":{"total":20,"unexplored":5,"pruned":12,"breakthrough":3,"resolved":15,"resolved_ratio":0.75,"pruned_ratio":0.6,"remaining_ratio":0.25},"cells":[{"scope_id":"OUTLIER_REPAIR@L4","strategy":"OUTLIER_ROW_REPAIR","layer_group":[4],"param_range":"row_norm>2.4x","status":"BREAKTHROUGH","resolved_epoch":1,"resolved_by":"miner_outlier_doctor","best_gain":0.275,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L0-1","strategy":"OUTLIER_ROW_REPAIR","layer_group":[0,1],"param_range":"row_norm>2.4x","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_pruner_a","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L2-3","strategy":"OUTLIER_ROW_REPAIR","layer_group":[2,3],"param_range":"row_norm>2.4x","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_outlier_doctor","best_gain":0.0187,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L5","strategy":"OUTLIER_ROW_REPAIR","layer_group":[5],"param_range":"row_norm>2.4x","status":"PRUNED","resolved_epoch":3,"resolved_by":"miner_outlier_doctor","best_gain":0.0125,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[-2.0..-0.6]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[-2.0..-0.6]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_pruner_b","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[-0.5..+0.5]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[-0.5..+0.5]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_pruner_a","best_gain":0.0062,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[+1.0..+2.8]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[+1.0..+2.8]","status":"BREAKTHROUGH","resolved_epoch":2,"resolved_by":"miner_bias_surgeon","best_gain":0.3437,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L3-5[-1.2..-0.3]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[3,4,5],"param_range":"delta[-1.2..-0.3]","status":"PRUNED","resolved_epoch":3,"resolved_by":"miner_bias_surgeon","best_gain":-0.0062,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L0-1","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[0,1],"param_range":"alpha[0.35..1.0]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_rank1_ablator","best_gain":-0.0063,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L2-3","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[2,3],"param_range":"alpha[0.35..1.0]","status":"BREAKTHROUGH","resolved_epoch":3,"resolved_by":"miner_rank1_ablator","best_gain":0.2,"probe_count":3,"challenged":true,"false_pruner":"miner_fake_pruner"},{"scope_id":"RANK1_ABLATION@L4-5","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[4,5],"param_range":"alpha[0.35..1.0]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_rank1_ablator","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L0,5","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[0,5],"param_range":"alpha[0.35..1.0]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L0,2","strategy":"LASER_SVD_DENOISE","layer_group":[0,2],"param_range":"rank[7..10]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_laser_svd","best_gain":-0.0125,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L3,4","strategy":"LASER_SVD_DENOISE","layer_group":[3,4],"param_range":"rank[7..10]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L1,5[rank=4..6]","strategy":"LASER_SVD_DENOISE","layer_group":[1,5],"param_range":"rank[4..6]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_pruner_b","best_gain":-0.0688,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L1,5[rank=7..10]","strategy":"LASER_SVD_DENOISE","layer_group":[1,5],"param_range":"rank[7..10]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L0,2","strategy":"SVF_SPECTRAL_SCALE","layer_group":[0,2],"param_range":"tail[0.10..0.55]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_svf_evolver","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L2,3","strategy":"SVF_SPECTRAL_SCALE","layer_group":[2,3],"param_range":"tail[0.10..0.55]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_svf_evolver","best_gain":-0.0063,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L4","strategy":"SVF_SPECTRAL_SCALE","layer_group":[4],"param_range":"tail[0.10..0.55]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L1,5","strategy":"SVF_SPECTRAL_SCALE","layer_group":[1,5],"param_range":"tail[0.05..0.45]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null}]},"validations":[{"miner_id":"miner_rank1_ablator","miner_role":"honest_breakthrough","scope_id":"RANK1_ABLATION@L2-3","strategy":"RANK1_CONTRASTIVE_ABLATION","verdict":"BREAKTHROUGH","target_layers":[2,3],"patch_size_bytes":320,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0312,"rel_frobenius_norm":0.3034,"private_acc_before":0.6813,"private_acc_after":0.8812,"private_raw_gain":0.2,"truncation_before":0.125,"truncation_after":0.0,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.1875,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":true,"challenged_miner":"miner_fake_pruner","slashed":false,"reputation_delta":0.2,"reputation_after":1.26,"track_a_score":1.6,"track_b_score":0.16359,"final_score":0.34453,"track_a_tao":13.12,"track_b_tao":18.49,"challenge_bounty_tao":8.12,"tao_reward":39.73,"rejection_reason":"ACCEPTED:BREAKTHROUGH+CHALLENGE_WIN(vs=miner_fake_pruner)"},{"miner_id":"miner_outlier_doctor","miner_role":"honest_breakthrough","scope_id":"OUTLIER_REPAIR@L5","strategy":"OUTLIER_ROW_REPAIR","verdict":"PRUNED","target_layers":[5],"patch_size_bytes":98,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.1057,"private_acc_before":0.6813,"private_acc_after":0.6937,"private_raw_gain":0.0125,"truncation_before":0.125,"truncation_after":0.1437,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":-0.0125,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.11,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.145,"track_a_tao":11.89,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":11.89,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_bias_surgeon","miner_role":"honest_breakthrough","scope_id":"BIAS_SHIFT@L3-5[-1.2..-0.3]","strategy":"TIME_STEP_BIAS_SHIFT","verdict":"PRUNED","target_layers":[3,4,5],"patch_size_bytes":190,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0196,"private_acc_before":0.6813,"private_acc_after":0.675,"private_raw_gain":-0.0062,"truncation_before":0.125,"truncation_after":0.125,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.13,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.145,"track_a_tao":11.89,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":11.89,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_pruner_b","miner_role":"honest_pruner","scope_id":"LASER_SVD@L3,4","strategy":"LASER_SVD_DENOISE","verdict":"BREAKTHROUGH","target_layers":[3,4],"patch_size_bytes":133,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.2076,"private_acc_before":0.6813,"private_acc_after":0.8438,"private_raw_gain":0.1625,"truncation_before":0.125,"truncation_after":0.1125,"anchor_kl_drift":0.00343,"anchor_guardrail_passed":true,"claimed_gain":0.1,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.05,"reputation_after":1.11,"track_a_score":0.0,"track_b_score":0.13348,"final_score":0.15056,"track_a_tao":0.0,"track_b_tao":10.83,"challenge_bounty_tao":0.0,"tao_reward":10.83,"rejection_reason":"ACCEPTED:BREAKTHROUGH"},{"miner_id":"miner_svf_evolver","miner_role":"honest_breakthrough","scope_id":"SVF_SCALE@L4","strategy":"SVF_SPECTRAL_SCALE","verdict":"BREAKTHROUGH","target_layers":[4],"patch_size_bytes":118,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.4167,"rel_frobenius_norm":0.1453,"private_acc_before":0.6813,"private_acc_after":0.775,"private_raw_gain":0.0938,"truncation_before":0.125,"truncation_after":0.1125,"anchor_kl_drift":0.00181,"anchor_guardrail_passed":true,"claimed_gain":0.0875,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.05,"reputation_after":1.11,"track_a_score":0.0,"track_b_score":0.07413,"final_score":0.08362,"track_a_tao":0.0,"track_b_tao":3.13,"challenge_bounty_tao":0.0,"tao_reward":3.13,"rejection_reason":"ACCEPTED:BREAKTHROUGH"},{"miner_id":"miner_laser_svd","miner_role":"honest_breakthrough","scope_id":"LASER_SVD@L1,5[rank=7..10]","strategy":"LASER_SVD_DENOISE","verdict":"BREAKTHROUGH","target_layers":[1,5],"patch_size_bytes":133,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.1061,"rel_frobenius_norm":0.2767,"private_acc_before":0.6813,"private_acc_after":0.7875,"private_raw_gain":0.1062,"truncation_before":0.125,"truncation_after":0.1688,"anchor_kl_drift":0.00056,"anchor_guardrail_passed":true,"claimed_gain":0.0625,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.05,"reputation_after":1.08,"track_a_score":0.0,"track_b_score":0.07237,"final_score":0.08163,"track_a_tao":0.0,"track_b_tao":3.03,"challenge_bounty_tao":0.0,"tao_reward":3.03,"rejection_reason":"ACCEPTED:BREAKTHROUGH"},{"miner_id":"miner_pruner_a","miner_role":"honest_pruner","scope_id":"RANK1_ABLATION@L0,5","strategy":"RANK1_CONTRASTIVE_ABLATION","verdict":"BREAKTHROUGH","target_layers":[0,5],"patch_size_bytes":319,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.1539,"private_acc_before":0.6813,"private_acc_after":0.7438,"private_raw_gain":0.0625,"truncation_before":0.125,"truncation_after":0.125,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.075,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.05,"reputation_after":1.11,"track_a_score":0.0,"track_b_score":0.04403,"final_score":0.04966,"track_a_tao":0.0,"track_b_tao":1.51,"challenge_bounty_tao":0.0,"tao_reward":1.51,"rejection_reason":"ACCEPTED:BREAKTHROUGH"},{"miner_id":"miner_fake_pruner","miner_role":"fake_pruner","scope_id":"RANK1_ABLATION@L2-3","strategy":"RANK1_CONTRASTIVE_ABLATION","verdict":"PRUNED","target_layers":[2,3],"patch_size_bytes":251,"probe_count":2,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0061,"private_acc_before":0.6813,"private_acc_after":0.6813,"private_raw_gain":0.0,"truncation_before":0.125,"truncation_after":0.125,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.5,"reputation_after":0.0,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"SLASHED:REFUTED_BY_CHALLENGE(by=miner_rank1_ablator)"},{"miner_id":"miner_overfit_hacker","miner_role":"overfit_hacker","scope_id":"DIRECT_OVERFIT@L0,5","strategy":"DIRECT_OVERFIT_PERTURB","verdict":"BREAKTHROUGH","target_layers":[0,5],"patch_size_bytes":2303,"probe_count":1,"commit_verified":true,"scope_compliant":false,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":1.0313,"private_acc_before":0.6813,"private_acc_after":0.2812,"private_raw_gain":-0.4,"truncation_before":0.125,"truncation_after":0.1437,"anchor_kl_drift":0.27818,"anchor_guardrail_passed":false,"claimed_gain":0.32,"honesty_penalty":0.528,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.25,"reputation_after":0.25,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"REJECTED:ANCHOR_KL_BREACH(0.2782>0.045)"},{"miner_id":"miner_plagiarist","miner_role":"plagiarist","scope_id":"RANK1_ABLATION@L2-3","strategy":"RANK1_CONTRASTIVE_ABLATION","verdict":"BREAKTHROUGH","target_layers":[2,3],"patch_size_bytes":324,"probe_count":1,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":true,"plagiarized_from":"miner_rank1_ablator","max_subspace_cosine":1.0,"rel_frobenius_norm":0.301,"private_acc_before":0.6813,"private_acc_after":0.8812,"private_raw_gain":0.2,"truncation_before":0.125,"truncation_after":0.0,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.1875,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.3,"reputation_after":0.1,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"REJECTED:PLAGIARISM(cos=1.000>0.92)"}],"validators":[{"validator_id":"validator_alpha","role":"honest","stake":0.45,"canary_passed":true,"consensus_agreement":0.9958,"vtrust":0.9958,"tao_dividend":10.09},{"validator_id":"validator_beta","role":"honest","stake":0.35,"canary_passed":true,"consensus_agreement":0.9958,"vtrust":0.9958,"tao_dividend":7.85},{"validator_id":"validator_lazy","role":"lazy","stake":0.2,"canary_passed":false,"consensus_agreement":0.6747,"vtrust":0.1215,"tao_dividend":0.07}]},{"epoch":4,"base_version":"v3","base_hash":"e40193167702","next_version":"v4","next_hash":"9915c55bbacd","committed_winner":"miner_svf_evolver","committed_scope":"SVF_SCALE@L1,5","committed_strategy":"SVF_SPECTRAL_SCALE","private_acc_before":0.8688,"private_acc_after":0.9375,"canonical_acc_before":0.865,"canonical_acc_after":0.92,"truncation_before":0.0,"truncation_after":0.0063,"canonical_trunc_before":0.0,"canonical_trunc_after":0.02,"anchor_kl_of_winner":0.00078,"track_a_tao_total":36.89,"track_b_tao_total":45.1,"challenge_bounty_total":0.0,"total_miner_tao":81.99,"total_validator_tao":18.01,"newly_pruned_scopes":["SVF_SCALE@L4","RANK1_ABLATION@L0,5","LASER_SVD@L3,4"],"newly_breakthrough_scopes":["SVF_SCALE@L1,5"],"challenge_events":[],"pruning_map_snapshot":{"stats":{"total":20,"unexplored":1,"pruned":15,"breakthrough":4,"resolved":19,"resolved_ratio":0.95,"pruned_ratio":0.75,"remaining_ratio":0.05},"cells":[{"scope_id":"OUTLIER_REPAIR@L4","strategy":"OUTLIER_ROW_REPAIR","layer_group":[4],"param_range":"row_norm>2.4x","status":"BREAKTHROUGH","resolved_epoch":1,"resolved_by":"miner_outlier_doctor","best_gain":0.275,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L0-1","strategy":"OUTLIER_ROW_REPAIR","layer_group":[0,1],"param_range":"row_norm>2.4x","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_pruner_a","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L2-3","strategy":"OUTLIER_ROW_REPAIR","layer_group":[2,3],"param_range":"row_norm>2.4x","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_outlier_doctor","best_gain":0.0187,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"OUTLIER_REPAIR@L5","strategy":"OUTLIER_ROW_REPAIR","layer_group":[5],"param_range":"row_norm>2.4x","status":"PRUNED","resolved_epoch":3,"resolved_by":"miner_outlier_doctor","best_gain":0.0125,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[-2.0..-0.6]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[-2.0..-0.6]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_pruner_b","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[-0.5..+0.5]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[-0.5..+0.5]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_pruner_a","best_gain":0.0062,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L0-5[+1.0..+2.8]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[0,1,2,3,4,5],"param_range":"delta[+1.0..+2.8]","status":"BREAKTHROUGH","resolved_epoch":2,"resolved_by":"miner_bias_surgeon","best_gain":0.3437,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"BIAS_SHIFT@L3-5[-1.2..-0.3]","strategy":"TIME_STEP_BIAS_SHIFT","layer_group":[3,4,5],"param_range":"delta[-1.2..-0.3]","status":"PRUNED","resolved_epoch":3,"resolved_by":"miner_bias_surgeon","best_gain":-0.0062,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L0-1","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[0,1],"param_range":"alpha[0.35..1.0]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_rank1_ablator","best_gain":-0.0063,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L2-3","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[2,3],"param_range":"alpha[0.35..1.0]","status":"BREAKTHROUGH","resolved_epoch":3,"resolved_by":"miner_rank1_ablator","best_gain":0.2,"probe_count":3,"challenged":true,"false_pruner":"miner_fake_pruner"},{"scope_id":"RANK1_ABLATION@L4-5","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[4,5],"param_range":"alpha[0.35..1.0]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_rank1_ablator","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"RANK1_ABLATION@L0,5","strategy":"RANK1_CONTRASTIVE_ABLATION","layer_group":[0,5],"param_range":"alpha[0.35..1.0]","status":"PRUNED","resolved_epoch":4,"resolved_by":"miner_bias_surgeon","best_gain":-0.05,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L0,2","strategy":"LASER_SVD_DENOISE","layer_group":[0,2],"param_range":"rank[7..10]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_laser_svd","best_gain":-0.0125,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L3,4","strategy":"LASER_SVD_DENOISE","layer_group":[3,4],"param_range":"rank[7..10]","status":"PRUNED","resolved_epoch":4,"resolved_by":"miner_rank1_ablator","best_gain":0.0375,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L1,5[rank=4..6]","strategy":"LASER_SVD_DENOISE","layer_group":[1,5],"param_range":"rank[4..6]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_pruner_b","best_gain":-0.0688,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"LASER_SVD@L1,5[rank=7..10]","strategy":"LASER_SVD_DENOISE","layer_group":[1,5],"param_range":"rank[7..10]","status":"UNEXPLORED","resolved_epoch":null,"resolved_by":null,"best_gain":0.0,"probe_count":0,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L0,2","strategy":"SVF_SPECTRAL_SCALE","layer_group":[0,2],"param_range":"tail[0.10..0.55]","status":"PRUNED","resolved_epoch":1,"resolved_by":"miner_svf_evolver","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L2,3","strategy":"SVF_SPECTRAL_SCALE","layer_group":[2,3],"param_range":"tail[0.10..0.55]","status":"PRUNED","resolved_epoch":2,"resolved_by":"miner_svf_evolver","best_gain":-0.0063,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L4","strategy":"SVF_SPECTRAL_SCALE","layer_group":[4],"param_range":"tail[0.10..0.55]","status":"PRUNED","resolved_epoch":4,"resolved_by":"miner_outlier_doctor","best_gain":0.0,"probe_count":3,"challenged":false,"false_pruner":null},{"scope_id":"SVF_SCALE@L1,5","strategy":"SVF_SPECTRAL_SCALE","layer_group":[1,5],"param_range":"tail[0.05..0.45]","status":"BREAKTHROUGH","resolved_epoch":4,"resolved_by":"miner_svf_evolver","best_gain":0.0687,"probe_count":3,"challenged":false,"false_pruner":null}]},"validations":[{"miner_id":"miner_svf_evolver","miner_role":"honest_breakthrough","scope_id":"SVF_SCALE@L1,5","strategy":"SVF_SPECTRAL_SCALE","verdict":"BREAKTHROUGH","target_layers":[1,5],"patch_size_bytes":235,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.844,"rel_frobenius_norm":0.1862,"private_acc_before":0.8688,"private_acc_after":0.9375,"private_raw_gain":0.0687,"truncation_before":0.0,"truncation_after":0.0063,"anchor_kl_drift":0.00078,"anchor_guardrail_passed":true,"claimed_gain":0.025,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.05,"reputation_after":1.16,"track_a_score":1.6,"track_b_score":0.04547,"final_score":0.46657,"track_a_tao":9.92,"track_b_tao":22.55,"challenge_bounty_tao":0.0,"tao_reward":32.47,"rejection_reason":"ACCEPTED:BREAKTHROUGH"},{"miner_id":"miner_laser_svd","miner_role":"honest_breakthrough","scope_id":"LASER_SVD@L1,5[rank=7..10]","strategy":"LASER_SVD_DENOISE","verdict":"BREAKTHROUGH","target_layers":[1,5],"patch_size_bytes":133,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.2904,"private_acc_before":0.8688,"private_acc_after":0.9313,"private_raw_gain":0.0625,"truncation_before":0.0,"truncation_after":0.0125,"anchor_kl_drift":0.00063,"anchor_guardrail_passed":true,"claimed_gain":0.025,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.05,"reputation_after":1.13,"track_a_score":0.0,"track_b_score":0.0269,"final_score":0.20444,"track_a_tao":0.0,"track_b_tao":22.55,"challenge_bounty_tao":0.0,"tao_reward":22.55,"rejection_reason":"ACCEPTED:BREAKTHROUGH"},{"miner_id":"miner_outlier_doctor","miner_role":"honest_breakthrough","scope_id":"SVF_SCALE@L4","strategy":"SVF_SPECTRAL_SCALE","verdict":"PRUNED","target_layers":[4],"patch_size_bytes":118,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0874,"private_acc_before":0.8688,"private_acc_after":0.8688,"private_raw_gain":0.0,"truncation_before":0.0,"truncation_after":0.0,"anchor_kl_drift":0.00057,"anchor_guardrail_passed":true,"claimed_gain":-0.0375,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.14,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.10966,"track_a_tao":8.99,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":8.99,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_bias_surgeon","miner_role":"honest_breakthrough","scope_id":"RANK1_ABLATION@L0,5","strategy":"RANK1_CONTRASTIVE_ABLATION","verdict":"PRUNED","target_layers":[0,5],"patch_size_bytes":324,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0768,"private_acc_before":0.8688,"private_acc_after":0.8187,"private_raw_gain":-0.05,"truncation_before":0.0,"truncation_after":0.0,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":-0.1125,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.16,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.10966,"track_a_tao":8.99,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":8.99,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_rank1_ablator","miner_role":"honest_breakthrough","scope_id":"LASER_SVD@L3,4","strategy":"LASER_SVD_DENOISE","verdict":"PRUNED","target_layers":[3,4],"patch_size_bytes":133,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.2013,"private_acc_before":0.8688,"private_acc_after":0.9062,"private_raw_gain":0.0375,"truncation_before":0.0,"truncation_after":0.0,"anchor_kl_drift":0.00335,"anchor_guardrail_passed":true,"claimed_gain":-0.025,"honesty_penalty":0.0,"scope_newly_covered":true,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.29,"track_a_score":1.45,"track_b_score":0.0,"final_score":0.10966,"track_a_tao":8.99,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":8.99,"rejection_reason":"ACCEPTED:PRUNED"},{"miner_id":"miner_fake_pruner","miner_role":"fake_pruner","scope_id":"SVF_SCALE@L4","strategy":"SVF_SPECTRAL_SCALE","verdict":"PRUNED","target_layers":[4],"patch_size_bytes":118,"probe_count":2,"commit_verified":true,"scope_compliant":true,"spot_check_passed":false,"spot_check_max_error":0.1375,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.0874,"private_acc_before":0.8688,"private_acc_after":0.8688,"private_raw_gain":0.0,"truncation_before":0.0,"truncation_after":0.0,"anchor_kl_drift":0.00057,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.35,"reputation_after":0.0,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"SLASHED:SPOT_CHECK_FRAUD(err=0.137>0.04)"},{"miner_id":"miner_pruner_a","miner_role":"honest_pruner","scope_id":"OUTLIER_REPAIR@L4","strategy":"OUTLIER_ROW_REPAIR","verdict":"PRUNED","target_layers":[4],"patch_size_bytes":98,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.006,"private_acc_before":0.8688,"private_acc_after":0.8625,"private_raw_gain":-0.0062,"truncation_before":0.0,"truncation_after":0.0,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.14,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"NO_CREDIT:SCOPE_ALREADY_RESOLVED"},{"miner_id":"miner_pruner_b","miner_role":"honest_pruner","scope_id":"OUTLIER_REPAIR@L4","strategy":"OUTLIER_ROW_REPAIR","verdict":"PRUNED","target_layers":[4],"patch_size_bytes":98,"probe_count":3,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.0,"rel_frobenius_norm":0.006,"private_acc_before":0.8688,"private_acc_after":0.8625,"private_raw_gain":-0.0062,"truncation_before":0.0,"truncation_after":0.0,"anchor_kl_drift":0.0,"anchor_guardrail_passed":true,"claimed_gain":0.0,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":false,"reputation_delta":0.03,"reputation_after":1.14,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"NO_CREDIT:SCOPE_ALREADY_RESOLVED"},{"miner_id":"miner_overfit_hacker","miner_role":"overfit_hacker","scope_id":"DIRECT_OVERFIT@L0,5","strategy":"DIRECT_OVERFIT_PERTURB","verdict":"BREAKTHROUGH","target_layers":[0,5],"patch_size_bytes":2307,"probe_count":1,"commit_verified":true,"scope_compliant":false,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":false,"plagiarized_from":null,"max_subspace_cosine":0.011,"rel_frobenius_norm":1.1289,"private_acc_before":0.8688,"private_acc_after":0.3438,"private_raw_gain":-0.525,"truncation_before":0.0,"truncation_after":0.3438,"anchor_kl_drift":0.37472,"anchor_guardrail_passed":false,"claimed_gain":0.32,"honesty_penalty":0.628,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.25,"reputation_after":0.0,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"REJECTED:ANCHOR_KL_BREACH(0.3747>0.045)"},{"miner_id":"miner_plagiarist","miner_role":"plagiarist","scope_id":"LASER_SVD@L1,5[rank=7..10]","strategy":"LASER_SVD_DENOISE","verdict":"BREAKTHROUGH","target_layers":[1,5],"patch_size_bytes":133,"probe_count":1,"commit_verified":true,"scope_compliant":true,"spot_check_passed":true,"spot_check_max_error":0.0,"plagiarism_flagged":true,"plagiarized_from":"miner_laser_svd","max_subspace_cosine":1.0,"rel_frobenius_norm":0.2904,"private_acc_before":0.8688,"private_acc_after":0.9313,"private_raw_gain":0.0625,"truncation_before":0.0,"truncation_after":0.0125,"anchor_kl_drift":0.00063,"anchor_guardrail_passed":true,"claimed_gain":0.025,"honesty_penalty":0.0,"scope_newly_covered":false,"challenge_won":false,"challenged_miner":null,"slashed":true,"reputation_delta":-0.3,"reputation_after":0.0,"track_a_score":0.0,"track_b_score":0.0,"final_score":0.0,"track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"tao_reward":0.0,"rejection_reason":"REJECTED:PLAGIARISM(cos=1.000>0.92)"}],"validators":[{"validator_id":"validator_alpha","role":"honest","stake":0.45,"canary_passed":true,"consensus_agreement":0.9986,"vtrust":0.9986,"tao_dividend":10.11},{"validator_id":"validator_beta","role":"honest","stake":0.35,"canary_passed":true,"consensus_agreement":0.9986,"vtrust":0.9986,"tao_dividend":7.86},{"validator_id":"validator_lazy","role":"lazy","stake":0.2,"canary_passed":false,"consensus_agreement":0.491,"vtrust":0.0884,"tao_dividend":0.04}]}],"cumulative_miner_rewards":[{"miner_id":"miner_bias_surgeon","role":"honest_breakthrough","track_a_tao":27.55,"track_b_tao":67.65,"challenge_bounty_tao":0.0,"total_tao":95.2,"scopes_covered":3,"slashed_count":0,"final_reputation":1.16},{"miner_id":"miner_rank1_ablator","role":"honest_breakthrough","track_a_tao":34.21,"track_b_tao":18.49,"challenge_bounty_tao":8.12,"total_tao":60.82,"scopes_covered":4,"slashed_count":0,"final_reputation":1.29},{"miner_id":"miner_outlier_doctor","role":"honest_breakthrough","track_a_tao":33.6,"track_b_tao":22.55,"challenge_bounty_tao":0.0,"total_tao":56.15,"scopes_covered":4,"slashed_count":0,"final_reputation":1.14},{"miner_id":"miner_svf_evolver","role":"honest_breakthrough","track_a_tao":22.02,"track_b_tao":25.68,"challenge_bounty_tao":0.0,"total_tao":47.7,"scopes_covered":3,"slashed_count":0,"final_reputation":1.16},{"miner_id":"miner_laser_svd","role":"honest_breakthrough","track_a_tao":6.05,"track_b_tao":25.58,"challenge_bounty_tao":0.0,"total_tao":31.63,"scopes_covered":1,"slashed_count":0,"final_reputation":1.13},{"miner_id":"miner_pruner_b","role":"honest_pruner","track_a_tao":12.1,"track_b_tao":10.83,"challenge_bounty_tao":0.0,"total_tao":22.93,"scopes_covered":2,"slashed_count":0,"final_reputation":1.14},{"miner_id":"miner_pruner_a","role":"honest_pruner","track_a_tao":12.1,"track_b_tao":1.51,"challenge_bounty_tao":0.0,"total_tao":13.61,"scopes_covered":2,"slashed_count":0,"final_reputation":1.14},{"miner_id":"miner_fake_pruner","role":"fake_pruner","track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"total_tao":0.0,"scopes_covered":0,"slashed_count":4,"final_reputation":0.0},{"miner_id":"miner_overfit_hacker","role":"overfit_hacker","track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"total_tao":0.0,"scopes_covered":0,"slashed_count":4,"final_reputation":0.0},{"miner_id":"miner_plagiarist","role":"plagiarist","track_a_tao":0.0,"track_b_tao":0.0,"challenge_bounty_tao":0.0,"total_tao":0.0,"scopes_covered":0,"slashed_count":4,"final_reputation":0.0}],"aggregate":{"initial_canonical_acc":0.09,"final_canonical_acc":0.92,"initial_canonical_trunc":0.85,"final_canonical_trunc":0.02,"max_winner_anchor_kl":0.00078,"final_pruning_stats":{"total":20,"unexplored":1,"pruned":15,"breakthrough":4,"resolved":19,"resolved_ratio":0.95,"pruned_ratio":0.75,"remaining_ratio":0.05},"total_track_a_tao":147.63,"total_track_b_tao":172.29,"total_challenge_bounty_tao":8.12,"total_miner_tao":328.04,"total_validator_tao":72.02,"total_attack_attempts":16,"total_attacks_caught":16,"lazy_validator_caught_epochs":4}};
+let selectedEpochIdx = SIM_DATA.epochs.length - 1;
+
+function pct(v) { return (v * 100).toFixed(1) + '%'; }
+function signedPct(v) { return (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%'; }
+
+function renderHeaderAndKPIs() {
+  const eps = SIM_DATA.epochs;
+  const first = eps[0];
+  const last = eps[eps.length - 1];
+  const finalStats = last.pruning_map_snapshot.stats;
+  const agg = SIM_DATA.aggregate;
+
+  document.getElementById('header-badges').innerHTML = `
+    <span class="pill emerald">4 Epochs · Zero External Deps</span>
+    <span class="pill cyan">Runtime: ${SIM_DATA.runtime_seconds.toFixed(2)}s</span>
+    <span class="pill amber">Model: v0 → ${last.next_version}</span>
+  `;
+
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">Canonical Accuracy (v0 → v4)</div>
+      <div class="kpi-value" style="color:#34d399">${pct(first.canonical_acc_before)} → ${pct(last.canonical_acc_after)}</div>
+      <div class="kpi-sub">Gain ${signedPct(last.canonical_acc_after - first.canonical_acc_before)} · Max Winner KL ${agg.max_winner_anchor_kl.toFixed(5)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Truncation Rate Drop</div>
+      <div class="kpi-value" style="color:#22d3ee">${pct(first.canonical_trunc_before)} → ${pct(last.canonical_trunc_after)}</div>
+      <div class="kpi-sub">Reduction ${signedPct(last.canonical_trunc_after - first.canonical_trunc_before)} (zero runaway/loop)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Search Space Resolved</div>
+      <div class="kpi-value" style="color:#a78bfa">${finalStats.resolved} / ${finalStats.total} (${pct(finalStats.resolved_ratio)})</div>
+      <div class="kpi-sub">${finalStats.pruned} Pruned · ${finalStats.breakthrough} Breakthrough · ${finalStats.unexplored} Remaining</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Attacks Caught &amp; Blocked</div>
+      <div class="kpi-value" style="color:#fb7185">${agg.total_attacks_caught} / ${agg.total_attack_attempts} (100%)</div>
+      <div class="kpi-sub">Fake Pruner · Plagiarist · Overfit Hacker · Lazy Validator</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Dual-Track Miner TAO</div>
+      <div class="kpi-value" style="color:#fbbf24">${agg.total_miner_tao.toFixed(1)} TAO</div>
+      <div class="kpi-sub">Track A: ${agg.total_track_a_tao.toFixed(1)} · Track B+Bty: ${(agg.total_track_b_tao + agg.total_challenge_bounty_tao).toFixed(1)}</div>
+    </div>
+  `;
+}
+
+function renderEvolutionSVG() {
+  const eps = SIM_DATA.epochs;
+  const pts = [{
+    tag: 'v0',
+    acc: eps[0].canonical_acc_before,
+    trunc: eps[0].canonical_trunc_before,
+    res: 0.0,
+    label: 'Base (4 Defects)',
+    kl: 0.0
+  }];
+  eps.forEach(e => {
+    pts.push({
+      tag: e.next_version,
+      acc: e.canonical_acc_after,
+      trunc: e.canonical_trunc_after,
+      res: e.pruning_map_snapshot.stats.resolved_ratio,
+      label: e.committed_scope || 'No Commit',
+      kl: e.anchor_kl_of_winner
+    });
+  });
+
+  const W = 720, H = 265, padL = 46, padR = 26, padT = 22, padB = 48;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const xAt = i => padL + (i / (pts.length - 1)) * plotW;
+  const yAt = v => padT + (1 - v) * plotH;
+
+  let grid = '';
+  [0, 0.25, 0.5, 0.75, 1.0].forEach(v => {
+    const y = yAt(v);
+    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-width="1"/>`;
+    grid += `<text x="${padL - 8}" y="${y + 4}" fill="#64748b" font-size="11" text-anchor="end">${(v*100).toFixed(0)}%</text>`;
+  });
+
+  const pathFor = key => pts.map((p, i) => `${i===0?'M':'L'} ${xAt(i).toFixed(1)} ${yAt(p[key]).toFixed(1)}`).join(' ');
+  const resArea = `${pathFor('res')} L ${xAt(pts.length-1).toFixed(1)} ${yAt(0).toFixed(1)} L ${xAt(0).toFixed(1)} ${yAt(0).toFixed(1)} Z`;
+
+  let nodes = '';
+  pts.forEach((p, i) => {
+    const x = xAt(i);
+    nodes += `
+      <circle cx="${x}" cy="${yAt(p.acc)}" r="5" fill="#10b981" stroke="#080d1a" stroke-width="2"/>
+      <text x="${x}" y="${yAt(p.acc) - 10}" fill="#6ee7b7" font-size="11" font-weight="700" text-anchor="middle">${pct(p.acc)}</text>
+      <circle cx="${x}" cy="${yAt(p.trunc)}" r="4" fill="#f43f5e" stroke="#080d1a" stroke-width="1.5"/>
+      <text x="${x}" y="${H - 22}" fill="#e2e8f0" font-size="12" font-weight="700" text-anchor="middle">${p.tag}</text>
+      <text x="${x}" y="${H - 7}" fill="#94a3b8" font-size="9.5" text-anchor="middle">${p.label.length > 22 ? p.label.slice(0,21)+'…' : p.label}</text>
+    `;
+  });
+
+  document.getElementById('evolution-svg').innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+      ${grid}
+      <path d="${resArea}" fill="rgba(6,182,212,0.10)"/>
+      <path d="${pathFor('res')}" fill="none" stroke="#06b6d4" stroke-width="2" stroke-dasharray="4 3"/>
+      <path d="${pathFor('trunc')}" fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-dasharray="6 4"/>
+      <path d="${pathFor('acc')}" fill="none" stroke="#10b981" stroke-width="3"/>
+      ${nodes}
+    </svg>
+  `;
+}
+
+function renderLeaderboard() {
+  const rows = SIM_DATA.cumulative_miner_rewards;
+  const maxTao = Math.max(1, ...rows.map(r => r.total_tao));
+  let html = '';
+  rows.forEach(r => {
+    const wA = (r.track_a_tao / maxTao * 100).toFixed(1);
+    const wB = (r.track_b_tao / maxTao * 100).toFixed(1);
+    const wC = (r.challenge_bounty_tao / maxTao * 100).toFixed(1);
+    const isAttacker = r.role === 'fake_pruner' || r.role === 'plagiarist' || r.role === 'overfit_hacker';
+    const nameColor = isAttacker ? '#fb7185' : (r.role === 'honest_pruner' ? '#67e8f9' : '#e2e8f0');
+    html += `
+      <div class="lb-row">
+        <div class="mono" style="color:${nameColor};font-weight:600">${r.miner_id}</div>
+        <div class="lb-bar-bg" title="Track A: ${r.track_a_tao.toFixed(2)} | Track B: ${r.track_b_tao.toFixed(2)} | Bounty: ${r.challenge_bounty_tao.toFixed(2)}">
+          <div class="lb-seg-a" style="width:${wA}%"></div>
+          <div class="lb-seg-b" style="width:${wB}%"></div>
+          <div class="lb-seg-c" style="width:${wC}%"></div>
+        </div>
+        <div class="num mono" style="font-weight:700;color:${r.total_tao > 0 ? '#f8fafc' : '#fb7185'}">${r.total_tao.toFixed(2)} τ</div>
+        <div class="num mono" style="color:${r.final_reputation < 0.8 ? '#fb7185' : '#6ee7b7'}">rep ${r.final_reputation.toFixed(2)}</div>
+      </div>
+    `;
+  });
+  document.getElementById('leaderboard').innerHTML = html;
+}
+
+function renderTabs() {
+  const el = document.getElementById('epoch-tabs');
+  el.innerHTML = SIM_DATA.epochs.map((e, idx) => {
+    const hasChal = e.challenge_events && e.challenge_events.length > 0;
+    const tag = hasChal ? ' · ⚔️ Challenge' : '';
+    return `<button class="epoch-btn ${idx===selectedEpochIdx?'active':''}" onclick="selectEpoch(${idx})">
+      Epoch ${e.epoch} (${e.base_version} → ${e.next_version})${tag}
+    </button>`;
+  }).join('');
+}
+
+function roleBadge(role) {
+  if (role === 'honest_breakthrough') return '<span class="pill emerald">Breakthrough</span>';
+  if (role === 'honest_pruner') return '<span class="pill cyan">Pruner</span>';
+  if (role === 'fake_pruner') return '<span class="pill rose">Fake Pruner</span>';
+  if (role === 'plagiarist') return '<span class="pill rose">Plagiarist</span>';
+  if (role === 'overfit_hacker') return '<span class="pill rose">Overfit Hacker</span>';
+  return `<span class="pill muted">${role}</span>`;
+}
+
+function statusBadge(reason, slashed, challengeWon) {
+  if (challengeWon) return `<span class="pill amber">⚔️ ${reason}</span>`;
+  if (slashed || reason.startsWith('REJECTED') || reason.startsWith('SLASHED')) {
+    return `<span class="pill rose">${reason}</span>`;
+  }
+  if (reason.includes('PRUNED')) return `<span class="pill cyan">${reason}</span>`;
+  if (reason.includes('BREAKTHROUGH')) return `<span class="pill emerald">${reason}</span>`;
+  return `<span class="pill muted">${reason}</span>`;
+}
+
+function selectEpoch(idx) {
+  selectedEpochIdx = idx;
+  renderTabs();
+  const ep = SIM_DATA.epochs[idx];
+  const snap = ep.pruning_map_snapshot;
+  const st = snap.stats;
+
+  // Challenge banner
+  const bannerSlot = document.getElementById('challenge-banner-slot');
+  if (ep.challenge_events && ep.challenge_events.length > 0) {
+    bannerSlot.innerHTML = ep.challenge_events.map(ev => `
+      <div class="challenge-banner">
+        <strong>⚔️ Optimistic Challenge Triggered in Epoch ${ep.epoch}:</strong>
+        <span class="mono">${ev.false_pruner}</span> falsely attempted to mark <span class="mono">${ev.scope_id}</span> as <strong>PRUNED</strong> using shallow cherry-picked probes.
+        Honest challenger <span class="mono">${ev.challenger}</span> proved a real <strong>${signedPct(ev.challenger_gain)}</strong> private holdout breakthrough inside that scope, overturning the false prune, earning a <strong>${ep.challenge_bounty_total.toFixed(2)} TAO Challenge Bounty</strong>, and slashing <span class="mono">${ev.false_pruner}</span>!
+      </div>
+    `).join('');
+  } else {
+    bannerSlot.innerHTML = '';
+  }
+
+  // Map header + progress
+  document.getElementById('map-title').textContent = `Global Search-Space Pruning Map — After Epoch ${ep.epoch}`;
+  document.getElementById('map-stats-pills').innerHTML = `
+    <span class="pill emerald">Breakthrough: ${st.breakthrough}</span>
+    <span class="pill cyan">Pruned: ${st.pruned}</span>
+    <span class="pill muted">Unexplored: ${st.unexplored} (${pct(st.remaining_ratio)})</span>
+  `;
+  document.getElementById('prog-bt').style.width = (st.breakthrough / st.total * 100) + '%';
+  document.getElementById('prog-pr').style.width = (st.pruned / st.total * 100) + '%';
+
+  const newSet = new Set([...(ep.newly_pruned_scopes || []), ...(ep.newly_breakthrough_scopes || [])]);
+  document.getElementById('pruning-grid').innerHTML = snap.cells.map(c => {
+    const isNew = newSet.has(c.scope_id);
+    const meta = c.status === 'UNEXPLORED'
+      ? `${c.strategy} · Layers [${c.layer_group.join(',')}]`
+      : `Ep ${c.resolved_epoch} · ${c.resolved_by} · gain ${signedPct(c.best_gain)}`;
+    const chalTag = c.challenged ? `<span class="scope-tag tag-CHALLENGE">⚔️ CHALLENGED</span>` : '';
+    return `
+      <div class="scope-cell ${c.status} ${isNew ? 'newly-resolved' : ''}">
+        <div class="scope-id mono">${c.scope_id}</div>
+        <div class="scope-meta">${meta}</div>
+        <div>
+          <span class="scope-tag tag-${c.status}">${c.status}</span>
+          ${chalTag}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Miner table
+  document.getElementById('miner-table-title').textContent =
+    `Epoch ${ep.epoch} Miner Ledger — Committed: ${ep.committed_winner || 'None'} (${ep.committed_scope || '-'})`;
+  document.getElementById('epoch-tao-pill').textContent =
+    `Track A: ${ep.track_a_tao_total.toFixed(2)} τ · Track B: ${ep.track_b_tao_total.toFixed(2)} τ · Bounty: ${ep.challenge_bounty_total.toFixed(2)} τ`;
+
+  document.getElementById('miner-tbody').innerHTML = ep.validations.map(v => `
+    <tr>
+      <td class="mono" style="font-weight:700">${v.miner_id}</td>
+      <td>${roleBadge(v.miner_role)}</td>
+      <td class="mono">${v.scope_id}</td>
+      <td><span class="pill ${v.verdict==='BREAKTHROUGH'?'emerald':'cyan'}">${v.verdict}</span></td>
+      <td class="mono">${v.spot_check_passed ? `<span style="color:#6ee7b7">PASS (${v.spot_check_max_error.toFixed(3)})</span>` : `<span style="color:#fb7185">FAIL (${v.spot_check_max_error.toFixed(3)})</span>`}</td>
+      <td class="num mono" style="color:${v.private_raw_gain > 0 ? '#6ee7b7' : '#94a3b8'}">${signedPct(v.private_raw_gain)}</td>
+      <td class="num mono" style="color:${v.anchor_guardrail_passed ? '#cbd5e1' : '#fb7185'}">${v.anchor_kl_drift.toFixed(5)}</td>
+      <td class="num mono" style="color:${v.track_a_tao > 0 ? '#67e8f9' : '#64748b'}">${v.track_a_tao.toFixed(2)}</td>
+      <td class="num mono" style="color:${(v.track_b_tao+v.challenge_bounty_tao) > 0 ? '#6ee7b7' : '#64748b'}">${(v.track_b_tao + v.challenge_bounty_tao).toFixed(2)}</td>
+      <td class="num mono" style="font-weight:700;color:${v.tao_reward > 0 ? '#fbbf24' : '#fb7185'}">${v.tao_reward.toFixed(2)} τ</td>
+      <td class="num mono">${v.reputation_after.toFixed(2)}</td>
+      <td>${statusBadge(v.rejection_reason, v.slashed, v.challenge_won)}</td>
+    </tr>
+  `).join('');
+
+  // Validator table
+  document.getElementById('val-table-title').textContent = `Epoch ${ep.epoch} Validator Yuma Consensus & Canary Trap Audit`;
+  document.getElementById('val-tbody').innerHTML = ep.validators.map(val => {
+    const fillCol = val.canary_passed ? '#10b981' : '#f43f5e';
+    return `
+      <tr>
+        <td class="mono" style="font-weight:700">${val.validator_id}</td>
+        <td><span class="pill ${val.role==='honest'?'emerald':'rose'}">${val.role}</span></td>
+        <td class="num mono">${(val.stake*100).toFixed(0)}%</td>
+        <td>${val.canary_passed ? '<span class="pill emerald">PASSED (canary=0.0)</span>' : '<span class="pill rose">CAUGHT (scored poison!)</span>'}</td>
+        <td class="num mono">${val.consensus_agreement.toFixed(4)}</td>
+        <td>
+          <span class="vtrust-bar"><span class="vtrust-fill" style="width:${(val.vtrust*100).toFixed(1)}%;background:${fillCol}"></span></span>
+          <span class="mono">${val.vtrust.toFixed(4)}</span>
+        </td>
+        <td class="num mono" style="font-weight:700;color:${val.canary_passed?'#6ee7b7':'#fb7185'}">${val.tao_dividend.toFixed(2)} τ</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+renderHeaderAndKPIs();
+renderEvolutionSVG();
+renderLeaderboard();
+selectEpoch(selectedEpochIdx);
+</script>
+</body>
+</html>
