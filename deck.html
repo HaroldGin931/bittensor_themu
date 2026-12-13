@@ -280,7 +280,7 @@
     <section class="slide active">
       <div class="top">
         <span class="pill">Proof of Intelligence · 赛道一 构建子网</span>
-        <span class="page-num">01 / 06</span>
+        <span class="page-num">01 / 07</span>
       </div>
       <div class="content" style="gap: 24px;">
         <div>
@@ -318,7 +318,7 @@
     <section class="slide">
       <div class="top">
         <span class="pill">01 · 现状（大家熟悉的 Bittensor 子网）</span>
-        <span class="page-num">02 / 06</span>
+        <span class="page-num">02 / 07</span>
       </div>
       <div class="title-block">
         <h2>现在做 AI 子网，基本卡在两个极端</h2>
@@ -349,7 +349,7 @@
       </div>
       <div class="foot">
         <span>从大家熟悉的痛点出发</span>
-        <span>02 / 06</span>
+        <span>02 / 07</span>
       </div>
     </section>
 
@@ -357,7 +357,7 @@
     <section class="slide">
       <div class="top">
         <span class="pill">02 · 前沿 AI 改进方式（不靠训练，直接改参数）</span>
-        <span class="page-num">03 / 06</span>
+        <span class="page-num">03 / 07</span>
       </div>
       <div class="title-block">
         <h2>最新研究证明：不训练，直接改参数也能让模型变强</h2>
@@ -388,7 +388,7 @@
       </div>
       <div class="foot">
         <span>技术依据：arXiv:2611.21885 (Self-Rewriting) / Abliteration / LASER / SVF</span>
-        <span>03 / 06</span>
+        <span>03 / 07</span>
       </div>
     </section>
 
@@ -396,7 +396,7 @@
     <section class="slide">
       <div class="top">
         <span class="pill">03 · 两者结合 &amp; 对比现有去中心化训练</span>
-        <span class="page-num">04 / 06</span>
+        <span class="page-num">04 / 07</span>
       </div>
       <div class="title-block">
         <h2>做成“科学众包”式改参子网：比去中心化训练轻得多</h2>
@@ -429,7 +429,7 @@
       </div>
       <div class="foot">
         <span>他懂的（Bittensor） + 我们懂的（无梯度改参） → 真正轻量的有用算力网络</span>
-        <span>04 / 06</span>
+        <span>04 / 07</span>
       </div>
     </section>
 
@@ -437,7 +437,7 @@
     <section class="slide">
       <div class="top">
         <span class="pill">04 · Proof of Concept（真实跑通的 4 轮仿真）</span>
-        <span class="page-num">05 / 06</span>
+        <span class="page-num">05 / 07</span>
       </div>
       <div class="title-block">
         <h2>本地 PoC 实测：4 轮无训练改参，准确率 9% → 92%</h2>
@@ -498,7 +498,7 @@
       </div>
       <div class="foot">
         <span>9/9 机制单测全部通过 · 运行命令：python3 run_simulation.py</span>
-        <span>05 / 06</span>
+        <span>05 / 07</span>
       </div>
     </section>
 
@@ -506,7 +506,7 @@
     <section class="slide">
       <div class="top">
         <span class="pill">05 · 流程与博弈设计（严谨的底层闭环）</span>
-        <span class="page-num">06 / 06</span>
+        <span class="page-num">06 / 07</span>
       </div>
       <div class="title-block">
         <h2>完整流程与防作弊机制：确保轻量化且不可钻空子</h2>
@@ -590,8 +590,60 @@
         </div>
       </div>
       <div class="foot">
-        <span>Thank You · NeuroPatch（详细术语定义见 PROPOSAL.md 附录）</span>
-        <span>06 / 06</span>
+        <span>Thank You · NeuroPatch（下一页附核心术语通俗解释，供 Q&amp;A 随时翻查）</span>
+        <span>06 / 07</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: APPENDIX — GLOSSARY -->
+    <section class="slide">
+      <div class="top">
+        <span class="pill">附录 · 核心术语通俗解释（Q&amp;A 备查）</span>
+        <span class="page-num">07 / 07</span>
+      </div>
+      <div class="title-block">
+        <h2>附录：流程图核心词汇说明</h2>
+        <p class="lead">保持主流程图简洁，细节术语统一收在此页供评委查阅</p>
+      </div>
+      <div class="content" style="gap: 10px;">
+        <div class="grid-2" style="gap: 10px;">
+          <div class="card" style="padding: 11px 15px;">
+            <h3 style="font-size: 14.5px; margin-bottom: 4px; color: var(--cyan);">1. 任务分片（Scope）</h3>
+            <p style="font-size: 12.8px; line-height: 1.45;">按「目标层 × 改参方式 × 参数区间」切出的有限小格子，矿工只在安全范围内搜索，不盲猜浮点数。</p>
+          </div>
+          <div class="card" style="padding: 11px 15px;">
+            <h3 style="font-size: 14.5px; margin-bottom: 4px; color: var(--purple);">2. 公共排雷地图（Pruning Map M_t）</h3>
+            <p style="font-size: 12.8px; line-height: 1.45;">全网共享的探索进度表，标记每个分片为「待探索 / 已排雷 / 已突破」，划掉死胡同减少重复踩坑。</p>
+          </div>
+          <div class="card" style="padding: 11px 15px;">
+            <h3 style="font-size: 14.5px; margin-bottom: 4px; color: var(--amber);">3. Commit-Reveal（承诺-揭示）</h3>
+            <p style="font-size: 12.8px; line-height: 1.45;">先提交补丁加密哈希锁住时间戳，截止后再公开明文补丁，从机制上防止他人监听抄袭抢跑。</p>
+          </div>
+          <div class="card" style="padding: 11px 15px;">
+            <h3 style="font-size: 14.5px; margin-bottom: 4px; color: var(--green);">4. 抽样记录 &amp; 随机抽检复现</h3>
+            <p style="font-size: 12.8px; line-height: 1.45;">申报死胡同时须附 2~3 个测试点表现；验证者随机重跑 1~2 个点，对不上立刻抓出“假排雷”。</p>
+          </div>
+          <div class="card" style="padding: 11px 15px;">
+            <h3 style="font-size: 14.5px; margin-bottom: 4px; color: var(--rose);">5. 乐观证伪挑战（Optimistic Challenge）</h3>
+            <p style="font-size: 12.8px; line-height: 1.45;">默认信任通过抽检的排雷报告，但若他人从你标死的格子里挖出涨分补丁，挑战者拿赏金、原误标者受罚。</p>
+          </div>
+          <div class="card" style="padding: 11px 15px;">
+            <h3 style="font-size: 14.5px; margin-bottom: 4px; color: var(--cyan);">6. 通用能力护栏（Anchor KL Guardrail）</h3>
+            <p style="font-size: 12.8px; line-height: 1.45;">在独立通用题集上测打补丁前后的输出分布偏移（KL 散度），防止为了刷单项分把基础能力改崩。</p>
+          </div>
+          <div class="card" style="padding: 11px 15px;">
+            <h3 style="font-size: 14.5px; margin-bottom: 4px; color: var(--amber);">7. 参数相似度查重</h3>
+            <p style="font-size: 12.8px; line-height: 1.45;">将补丁还原为权重增量算余弦相似度，防止抄袭者通过加 1% 微小噪声绕过哈希查重。</p>
+          </div>
+          <div class="card" style="padding: 11px 15px;">
+            <h3 style="font-size: 14.5px; margin-bottom: 4px; color: var(--green);">8. 金丝雀陷阱 &amp; Yuma 共识 vtrust</h3>
+            <p style="font-size: 12.8px; line-height: 1.45;">每轮匿名混入已知坏补丁当陷阱题；偷懒不跑沙箱的验证者必踩雷，被共识削减信任分与分红。</p>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        <span>Appendix · NeuroPatch</span>
+        <span>07 / 07</span>
       </div>
     </section>
 
